@@ -1,0 +1,159 @@
+<main class="pdv-shell" [class.pdv-shell--operando]="etapa() !== 'inicio'">
+  @if (etapa() === 'inicio') {
+    <section class="start-screen">
+      <div>
+        <span class="kicker">Autoatendimento</span>
+        <h1>Caixa rapido</h1>
+        <p>Fluxo MVP para validar leitura, carrinho e finalizacao sem pagamento real.</p>
+      </div>
+
+      <button type="button" class="start-button" (click)="iniciarCompra()">Iniciar compra</button>
+    </section>
+  } @else {
+    <section class="work-area">
+      <header class="topbar">
+        <div>
+          <span class="kicker">Loja {{ apelidoLoja() }}</span>
+          <h1>Caixa de autoatendimento</h1>
+        </div>
+        <button type="button" class="ghost-button" (click)="cancelarCompra()">Cancelar</button>
+      </header>
+
+      @if (etapa() === 'compra') {
+        <section class="sale-grid">
+          <div class="catalog-panel">
+            <form class="scan-form" (ngSubmit)="pesquisar()">
+              <label for="scan">Escaneie ou busque um produto</label>
+              <input
+                #campoBusca
+                id="scan"
+                name="termo"
+                type="search"
+                [(ngModel)]="termo"
+                (ngModelChange)="pesquisar()"
+                placeholder="EAN, codigo ou descricao"
+                autocomplete="off"
+              />
+            </form>
+
+            @if (erro()) {
+              <div class="state state--error">{{ erro() }}</div>
+            } @else if (carregando()) {
+              <div class="state">Consultando produtos...</div>
+            } @else if (produtos().length === 0) {
+              <div class="state">Nenhum produto encontrado.</div>
+            } @else {
+              <div class="products">
+                @for (produto of produtos(); track trackByProduto($index, produto)) {
+                  <button
+                    type="button"
+                    class="product-row"
+                    [disabled]="produto.disponibilidade === 'Indisponivel'"
+                    (click)="adicionar(produto)"
+                  >
+                    <span>
+                      <strong>{{ produto.descricao || 'Produto sem descricao' }}</strong>
+                      <small>
+                        @if (produto.ean) {
+                          EAN {{ produto.ean }}
+                        }
+                        @if (produto.marca) {
+                          {{ produto.ean ? ' · ' : '' }}{{ produto.marca }}
+                        }
+                      </small>
+                    </span>
+                    <em>{{ produto.disponibilidade }}</em>
+                  </button>
+                }
+              </div>
+            }
+          </div>
+
+          <aside class="cart-panel">
+            <div class="cart-head">
+              <span>{{ carrinho.totalItens() }} itens</span>
+              <strong>{{ totalFormatado() }}</strong>
+            </div>
+
+            @if (carrinho.vazio()) {
+              <div class="empty-cart">Escaneie o primeiro produto para comecar.</div>
+            } @else {
+              <div class="cart-items">
+                @for (item of carrinho.itens(); track item.produto.id) {
+                  <article class="cart-item">
+                    <div>
+                      <strong>{{ item.produto.descricao || 'Produto sem descricao' }}</strong>
+                      <span>{{ moeda(item.precoUnitario) }} un.</span>
+                    </div>
+                    <div class="qty-control">
+                      <button type="button" (click)="alterarQuantidade(item.produto.id, item.quantidade - 1)">-</button>
+                      <input
+                        type="number"
+                        min="1"
+                        [ngModel]="item.quantidade"
+                        (ngModelChange)="alterarQuantidade(item.produto.id, +$event)"
+                        [attr.aria-label]="'Quantidade de ' + item.produto.descricao"
+                      />
+                      <button type="button" (click)="alterarQuantidade(item.produto.id, item.quantidade + 1)">+</button>
+                    </div>
+                  </article>
+                }
+              </div>
+            }
+
+            <button
+              type="button"
+              class="checkout-button"
+              [disabled]="carrinho.vazio()"
+              (click)="irParaFinalizacao()"
+            >
+              Finalizar compra
+            </button>
+          </aside>
+        </section>
+      }
+
+      @if (etapa() === 'finalizacao') {
+        <section class="review">
+          <div class="review-box">
+            <span class="kicker">Resumo</span>
+            <h2>Total {{ totalFormatado() }}</h2>
+            <p>{{ carrinho.totalItens() }} itens adicionados. O pagamento sera simulado neste MVP.</p>
+            <div class="review-actions">
+              <button type="button" class="ghost-button" (click)="voltarCompra()">Voltar</button>
+              <button type="button" class="checkout-button" [disabled]="finalizando()" (click)="finalizarCompra()">
+                {{ finalizando() ? 'Finalizando...' : 'Simular pagamento aprovado' }}
+              </button>
+            </div>
+          </div>
+        </section>
+      }
+
+      @if (etapa() === 'recibo' && venda(); as vendaFinalizada) {
+        <section class="receipt-screen">
+          <article class="receipt">
+            <span class="kicker">Compra finalizada</span>
+            <h2>{{ vendaFinalizada.id }}</h2>
+            <p>{{ dataHora(vendaFinalizada.criadaEm) }}</p>
+
+            <div class="receipt-lines">
+              @for (item of vendaFinalizada.itens; track item.produto.id) {
+                <div>
+                  <span>{{ item.quantidade }}x {{ item.produto.descricao }}</span>
+                  <strong>{{ moeda(item.quantidade * item.precoUnitario) }}</strong>
+                </div>
+              }
+            </div>
+
+            <footer>
+              <span>Total</span>
+              <strong>{{ moeda(vendaFinalizada.total) }}</strong>
+            </footer>
+          </article>
+
+          <button type="button" class="start-button" (click)="novaCompra()">Nova compra</button>
+        </section>
+      }
+    </section>
+  }
+</main>
